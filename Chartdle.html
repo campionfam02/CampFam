@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHART-DLE — Guess the Mystery Trend</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --gold: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .logo span { color: var(--accent); }
+
+    .badge-btn {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #000;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .badge-btn.unlocked {
+      background: var(--green);
+      color: #052e16;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mode-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px 12px;
+      position: relative;
+    }
+
+    .chart-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    svg {
+      width: 100%;
+      height: 190px;
+      overflow: visible;
+    }
+
+    .grid-line { stroke: #334155; stroke-dasharray: 4 4; stroke-width: 1; }
+    .trend-line {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .trend-area { fill: url(#areaGrad); opacity: 0.25; }
+    .axis-label { fill: var(--muted); font-size: 11px; }
+
+    .clues-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .clue {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .clue span:first-child { color: var(--muted); font-weight: 600; }
+
+    .guess-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .guesses-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guess-item {
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+    }
+    .guess-item.wrong { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); }
+    .guess-item.correct { background: rgba(34, 197, 94, 0.18); border-color: var(--green); }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .result-card.show { display: flex; }
+
+    .share-grid {
+      font-size: 1.4rem;
+      letter-spacing: 3px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #000;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal h2 { color: var(--gold); }
+    .perks {
+      text-align: left;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      color: #e2e8f0;
+      background: var(--bg);
+      padding: 12px 16px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">CHART<span>-DLE</span></div>
+    <button id="proBtn" class="badge-btn" onclick="openPaywall()">PRO $4.99</button>
+  </header>
+
+  <div class="container">
+    <div class="mode-bar">
+      <span id="puzzleLabel">Daily Puzzle #1</span>
+      <span id="attemptsLabel">Tries: 0 / 6</span>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-meta">
+        <span id="yUnitLabel">Y-Axis: [HIDDEN]</span>
+        <span id="xSpanLabel">Timeline: [HIDDEN]</span>
+      </div>
+      <svg id="chartSvg" viewBox="0 0 480 180">
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.8"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g id="gridLayer"></g>
+        <path id="areaPath" class="trend-area"></path>
+        <path id="linePath" class="trend-line"></path>
+        <g id="labelLayer"></g>
+      </svg>
+    </div>
+
+    <div class="clues-box" id="cluesBox"></div>
+
+    <div class="guess-row" id="inputArea">
+      <input type="text" id="guessInput" placeholder="What does this chart represent?" list="suggestions" autocomplete="off" />
+      <datalist id="suggestions"></datalist>
+      <button class="primary" id="submitBtn" onclick="submitGuess()">Guess</button>
+    </div>
+
+    <div class="guesses-list" id="guessesList"></div>
+
+    <div class="result-card" id="resultCard">
+      <h2 id="resultTitle"></h2>
+      <p id="resultSub" style="color: var(--muted); font-size: 0.9rem;"></p>
+      <div class="share-grid" id="shareGrid"></div>
+      <div class="btn-group">
+        <button class="primary" onclick="copyShare()">Share Score</button>
+        <button class="btn-gold" id="nextBtn" onclick="handleNext()">Play Unlimited ($4.99)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paywall Modal -->
+  <div class="modal-backdrop" id="paywallModal">
+    <div class="modal">
+      <h2>Unlock CHART-DLE Unlimited</h2>
+      <p style="font-size: 0.9rem; color: var(--muted);">One-time payment. No subscription. Play forever.</p>
+      <div class="perks">
+        ✅ Unlimited Blitz Mode (no waiting 24h)<br/>
+        ✅ Full Archive of past daily charts<br/>
+        ✅ Streak protection & stats<br/>
+        ✅ Future themed packs (Crypto, Sports, Tech)
+      </div>
+      <!-- REPLACE href/action with your live Stripe Payment Link -->
+      <button class="btn-gold" style="padding: 12px; font-size: 1rem;" onclick="demoUnlock()">
+        Unlock Now — $4.99 Once
+      </button>
+      <button class="btn-secondary" onclick="closePaywall()">Maybe Later</button>
+      <span style="font-size: 0.72rem; color: var(--muted);">Demo mode: clicking Unlock simulates a successful Stripe checkout.</span>
+    </div>
+  </div>
+
+  <script>
+    const PUZZLES = [
+      {
+        answer: "Bitcoin Price",
+        aliases: ["btc", "bitcoin"],
+        category: "Finance & Crypto",
+        span: "Jan 2020 – Dec 2021",
+        unit: "USD ($7K → $68K)",
+        hint: "Dropped sharply in March 2020, then surged nearly 9x before dipping and hitting a double peak.",
+        points: [8, 9, 5, 7, 10, 11, 12, 18, 29, 46, 58, 56, 35, 32, 47, 45, 63, 49]
+      },
+      {
+        answer: "Sourdough Search Volume",
+        aliases: ["sourdough", "sourdough bread", "google searches for sourdough"],
+        category: "Pop Culture / Internet",
+        span: "Jan 2020 – Dec 2020",
+        unit: "Relative Google Trends (0–100)",
+        hint: "Nearly flat until global lockdowns hit in March 2020, then exploded overnight and slowly faded.",
+        points: [10, 11, 12, 78, 100, 62, 41, 31, 26, 24, 22, 20]
+      },
+      {
+        answer: "US Egg Prices",
+        aliases: ["eggs", "price of eggs", "egg prices"],
+        category: "Economy / Groceries",
+        span: "Jan 2021 – Dec 2023",
+        unit: "Avg USD per Dozen ($1.40 → $4.82)",
+        hint: "An avian flu outbreak caused a massive spike in early 2023 before crashing back down.",
+        points: [15, 16, 16, 17, 19, 25, 29, 36, 48, 42, 34, 21, 22, 25]
+      },
+      {
+        answer: "Zoom Stock Price",
+        aliases: ["zoom", "zm", "zoom video"],
+        category: "Tech Stocks",
+        span: "Jan 2020 – Dec 2022",
+        unit: "USD ($70 → $560 → $70)",
+        hint: "The ultimate pandemic round-trip: soared on remote work, then gave back 100% of its gains.",
+        points: [7, 11, 15, 25, 35, 56, 41, 34, 38, 29, 19, 14, 11, 8, 7]
+      },
+      {
+        answer: "Vinyl Record Sales",
+        aliases: ["vinyl", "vinyl records", "records"],
+        category: "Music Industry",
+        span: "1985 – 2024",
+        unit: "Million Units Sold (US)",
+        hint: "Collapsed when CDs took over, stayed nearly dead in the 90s/00s, then staged a huge comeback.",
+        points: [95, 70, 35, 10, 5, 4, 4, 6, 12, 22, 35, 50, 58, 62]
+      },
+      {
+        answer: "Netflix Stock Price",
+        aliases: ["netflix", "nflx"],
+        category: "Entertainment / Stocks",
+        span: "2021 – 2023",
+        unit: "USD ($690 → $175 → $480)",
+        hint: "Crashed ~70% in early 2022 after its first subscriber loss, then rallied hard after password-sharing crackdowns.",
+        points: [52, 55, 62, 69, 41, 21, 18, 23, 29, 32, 41, 46]
+      },
+      {
+        answer: "Global COVID-19 Flights Drop",
+        aliases: ["flights", "air travel", "commercial flights"],
+        category: "Travel & Aviation",
+        span: "Jan 2020 – Jul 2020",
+        unit: "Daily Commercial Flights",
+        hint: "Fell off a vertical cliff in March 2020 and slowly climbed out of the trough.",
+        points: [98, 97, 94, 45, 24, 28, 36, 48, 55, 61]
+      },
+      {
+        answer: "Blockbuster Store Count",
+        aliases: ["blockbuster", "blockbuster video"],
+        category: "Retail History",
+        span: "2000 – 2014",
+        unit: "Number of Stores",
+        hint: "Peaked around 9,000 stores in 2004, then plunged to virtually zero in a decade.",
+        points: [75, 82, 90, 88, 84, 78, 65, 48, 32, 17, 6, 1, 0.2]
+      },
+      {
+        answer: "US Gasoline Prices",
+        aliases: ["gas", "gas prices", "gasoline"],
+        category: "Energy / Economy",
+        span: "Jan 2022 – Dec 2022",
+        unit: "USD per Gallon ($3.30 → $5.02)",
+        hint: "Surged past $5.00/gal in June 2022 before steadily cooling off by year-end.",
+        points: [33, 35, 42, 41, 45, 50, 46, 39, 37, 38, 36, 32]
+      },
+      {
+        answer: "iPod Sales",
+        aliases: ["ipod", "apple ipod"],
+        category: "Consumer Tech",
+        span: "2002 – 2014",
+        unit: "Million Units Sold / Year",
+        hint: "Exploded from 2004–2008, then steadily got cannibalized by a newer Apple product.",
+        points: [2, 8, 22, 39, 51, 55, 54, 50, 42, 35, 26, 14]
+      }
+    ];
+
+    let isPro = localStorage.getItem("chartdle_pro") === "true";
+    let currentIndex = 0;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 6;
+    let guesses = [];
+    let gameOver = false;
+
+    function init() {
+      const dl = document.getElementById("suggestions");
+      dl.innerHTML = PUZZLES.map(p => `<option value="${p.answer}">`).join("");
+      updateProUI();
+      loadPuzzle(0);
+    }
+
+    function updateProUI() {
+      const btn = document.getElementById("proBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      if (isPro) {
+        btn.textContent = "PRO UNLOCKED ✓";
+        btn.classList.add("unlocked");
+        nextBtn.textContent = "Next Random Chart →";
+      }
+    }
+
+    function loadPuzzle(idx) {
+      currentIndex = idx;
+      attempts = 0;
+      guesses = [];
+      gameOver = false;
+      const p = PUZZLES[idx];
+
+      document.getElementById("puzzleLabel").textContent = isPro && idx > 0
+        ? `Unlimited Chart #${idx + 1}`
+        : `Daily Puzzle #${idx + 1}`;
+      document.getElementById("attemptsLabel").textContent = `Tries: 0 / ${MAX_ATTEMPTS}`;
+      document.getElementById("yUnitLabel").textContent = "Y-Axis: [HIDDEN]";
+      document.getElementById("xSpanLabel").textContent = "Timeline: [HIDDEN]";
+      document.getElementById("cluesBox").innerHTML = "";
+      document.getElementById("guessesList").innerHTML = "";
+      document.getElementById("resultCard").classList.remove("show");
+      document.getElementById("inputArea").style.display = "flex";
+      document.getElementById("guessInput").value = "";
+
+      renderChart(p.points);
+    }
+
+    function renderChart(pts) {
+      const w = 480, h = 160, pad = 16;
+      const min = Math.min(...pts);
+      const max = Math.max(...pts);
+      const range = max - min || 1;
+
+      const coords = pts.map((val, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((val - min) / range) * (h - pad * 2);
+        return [x, y];
+      });
+
+      const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c[0]} ${c[1]}`).join(" ");
+      const areaD = `${lineD} L ${coords[coords.length - 1][0]} ${h - pad} L ${coords[0][0]} ${h - pad} Z`;
+
+      document.getElementById("linePath").setAttribute("d", lineD);
+      document.getElementById("areaPath").setAttribute("d", areaD);
+
+      const grid = document.getElementById("gridLayer");
+      grid.innerHTML = "";
+      for (let i = 0; i <= 3; i++) {
+        const y = pad + (i / 3) * (h - pad * 2);
+        grid.innerHTML += `<line x1="${pad}" y1="${y}" x2="${w - pad}" y2="${y}" class="grid-line" />`;
+      }
+    }
+
+    function revealClues() {
+      const p = PUZZLES[currentIndex];
+      const box = document.getElementById("cluesBox");
+      box.innerHTML = "";
+
+      if (attempts >= 1) {
+        box.innerHTML += `<div class="clue"><span>Category</span><span>${p.category}</span></div>`;
+      }
+      if (attempts >= 2) {
+        document.getElementById("xSpanLabel").textContent = `Timeline: ${p.span}`;
+      }
+      if (attempts >= 3) {
+        document.getElementById("yUnitLabel").textContent = `Y-Axis: ${p.unit}`;
+      }
+      if (attempts >= 4) {
+        box.innerHTML += `<div class="clue"><span>Hint</span><span>${p.hint}</span></div>`;
+      }
+    }
+
+    function submitGuess() {
+      if (gameOver) return;
+      const input = document.getElementById("guessInput");
+      const val = input.value.trim();
+      if (!val) return;
+
+      const p = PUZZLES[currentIndex];
+      const norm = val.toLowerCase();
+      const isCorrect =
+        norm === p.answer.toLowerCase() ||
+        p.aliases.some(a => norm.includes(a) || a.includes(norm));
+
+      attempts++;
+      guesses.push({ text: val, correct: isCorrect });
+      input.value = "";
+
+      document.getElementById("attemptsLabel").textContent = `Tries: ${attempts} / ${MAX_ATTEMPTS}`;
+      const list = document.getElementById("guessesList");
+      list.innerHTML = guesses.map(g =>
+        `<div class="guess-item ${g.correct ? "correct" : "wrong"}">
+          <span>${g.text}</span>
+          <span>${g.correct ? "🟩 MATCH" : "🟥 MISS"}</span>
+        </div>`
+      ).join("");
+
+      if (isCorrect) {
+        endGame(true);
+      } else if (attempts >= MAX_ATTEMPTS) {
+        endGame(false);
+      } else {
+        revealClues();
+      }
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      const p = PUZZLES[currentIndex];
+      document.getElementById("xSpanLabel").textContent = `Timeline: ${p.span}`;
+      document.getElementById("yUnitLabel").textContent = `Y-Axis: ${p.unit}`;
+      document.getElementById("inputArea").style.display = "none";
+
+      const grid = guesses.map(g => g.correct ? "🟩" : "🟥").join("");
+      document.getElementById("shareGrid").textContent = grid;
+      document.getElementById("resultTitle").textContent = won
+        ? `Solved in ${attempts}/${MAX_ATTEMPTS}!`
+        : `The answer was: ${p.answer}`;
+      document.getElementById("resultSub").textContent = won
+        ? `${p.answer} (${p.span})`
+        : p.hint;
+      document.getElementById("resultCard").classList.add("show");
+    }
+
+    function copyShare() {
+      const grid = guesses.map(g => g.correct ? "🟩" : "🟥").join("");
+      const text = `CHART-DLE #${currentIndex + 1} ${guesses.some(g => g.correct) ? attempts : "X"}/${MAX_ATTEMPTS}\n${grid}\nPlay free daily!`;
+      navigator.clipboard.writeText(text).then(() => alert("Score copied to clipboard!"));
+    }
+
+    function handleNext() {
+      if (!isPro) {
+        openPaywall();
+        return;
+      }
+      const nextIdx = (currentIndex + 1) % PUZZLES.length;
+      loadPuzzle(nextIdx);
+    }
+
+    function openPaywall() {
+      if (isPro) return;
+      document.getElementById("paywallModal").classList.add("show");
+    }
+
+    function closePaywall() {
+      document.getElementById("paywallModal").classList.remove("show");
+    }
+
+    function demoUnlock() {
+      isPro = true;
+      localStorage.setItem("chartdle_pro", "true");
+      updateProUI();
+      closePaywall();
+      alert("PRO Unlocked! You now have Unlimited Mode.");
+      handleNext();
+    }
+
+    document.getElementById("guessInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") submitGuess();
+    });
+
+    init();
+  </script>
+</body>
+</html>
